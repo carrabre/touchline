@@ -6,6 +6,26 @@ import { isReviewedGameId } from "@/lib/game-paths";
 const mediaKey = z.string().max(300);
 const playerId = z.string().regex(/^P\d{2,5}$/);
 const time = z.string().regex(/^\d{2}:\d{2}\.\d$/);
+const goalReview = z.object({
+  reel: mediaKey,
+  poster: mediaKey,
+  bonusTime: z.number().nonnegative(),
+  candidates: z.array(z.object({
+    id: z.string().regex(/^R\d{2,3}$/),
+    sourceTime: time,
+    likelihood: z.number().int().min(0).max(100),
+    title: z.string().max(160),
+    detail: z.string().max(500),
+    reelTime: z.number().nonnegative().optional(),
+    goalNumber: z.number().int().positive().optional(),
+  })).max(200),
+}).refine(({ candidates, bonusTime }) => {
+  const ids = new Set(candidates.map(({ id }) => id));
+  return ids.size === candidates.length && candidates.every((candidate) =>
+    (candidate.likelihood >= 60) === (candidate.reelTime !== undefined)
+      && (candidate.reelTime === undefined || candidate.reelTime < bonusTime));
+});
+
 const record = z.object({
   id: z.string().refine(isReviewedGameId),
   title: z.string().max(100),
@@ -13,6 +33,7 @@ const record = z.object({
   reel: mediaKey,
   playback: mediaKey.optional(),
   poster: mediaKey,
+  review: goalReview.optional(),
   players: z.array(z.object({ id: playerId, photo: mediaKey, name: z.string().min(1).max(60).optional() })).max(100),
   playerAliases: z.record(playerId, playerId).optional(),
   goals: z.array(z.object({
@@ -39,6 +60,7 @@ const record = z.object({
   const aliases = Object.entries(doc.playerAliases ?? {});
   const keys = [doc.reel, doc.playback ?? doc.reel, doc.poster,
     ...doc.players.map((player) => player.photo), ...doc.replays.map((replay) => replay.video)];
+  if (doc.review) keys.push(doc.review.reel, doc.review.poster);
   return keys.every((key) => key.startsWith(`reviewed/${doc.id}/`))
     && players.size === doc.players.length && plays.size === doc.goals.length
     && aliases.every(([alias, target]) => !players.has(alias) && players.has(target)) && doc.goals.every(
@@ -62,6 +84,8 @@ export async function reviewedMediaKey(id: string, asset: string) {
   if (!doc) return null;
   if (asset === "reel") return doc.playback ?? doc.reel;
   if (asset === "poster") return doc.poster;
+  if (asset === "review-reel") return doc.review?.reel ?? null;
+  if (asset === "review-poster") return doc.review?.poster ?? null;
   if (asset.startsWith("player-")) {
     return doc.players.find((player) => player.id === asset.slice(7))?.photo ?? null;
   }
@@ -79,7 +103,10 @@ export async function loadReviewedMatch(doc: z.infer<typeof record>) {
   const download = await signed(doc.reel, "GET", "?response-content-disposition=attachment%3B%20filename%3D%22Touchline%20Highlights.mp4%22");
   return {
     ...reviewedStatsGame(doc), download,
+    hasReview: !!doc.review,
     reel: `${prefix}/reel`, poster: `${prefix}/poster`,
     replays: doc.replays.map((replay) => ({ ...replay, video: `${prefix}/replay-${replay.number}` })),
   };
 }
+
+export type GoalReviewCandidate = z.infer<typeof goalReview>["candidates"][number];

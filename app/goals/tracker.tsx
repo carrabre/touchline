@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ArrowDown, ArrowUpRight, Download, Play, UserRound } from "lucide-react";
+import { ArrowDown, ArrowUpRight, Download, ListChecks, Play, UserRound } from "lucide-react";
 import { CopyGameLink } from "@/app/components/copy-game-link";
 import { gameHref } from "@/lib/game-paths";
 import { rankPlayers } from "@/lib/game-stats";
@@ -25,6 +25,7 @@ type ReviewedMatch = {
   reel: string;
   download: string;
   poster: string;
+  hasReview: boolean;
   players: Player[];
   playerAliases?: Record<string, string>;
   goals: Goal[];
@@ -114,6 +115,7 @@ export function GoalTracker({ match }: { match: ReviewedMatch }) {
         <div className="match-actions">
           <CopyGameLink href={gameHref(match.id)} />
           <a className="secondary" href="#highlight-reel"><Play size={17} />Watch reel</a>
+          {match.hasReview && <a className="secondary" href={`${gameHref(match.id)}/review`}><ListChecks size={17} />Goal review</a>}
         </div>
       </div>
 
