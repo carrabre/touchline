@@ -12,7 +12,7 @@ const choices = [
 ] as const;
 type Decision = typeof choices[number]["value"];
 type Saved = { decisions: Record<string, Decision>; missed: string[] };
-type Filter = "all" | "pending" | "listed" | "additional";
+type Filter = "all" | "pending" | "listed" | "additional" | "far" | "new-far";
 type Playback = { start: number; end: number; url: string };
 const blank: Saved = { decisions: {}, missed: [] };
 
@@ -30,15 +30,27 @@ function savedReview(raw: string | null, plays: GoalDecisionPlay[]): Saved {
   return { decisions, missed };
 }
 
-export function DecisionQueue({ gameId, date, recordingDuration, plays }: {
+function matchesFilter(play: GoalDecisionPlay, filter: Filter, decisions: Saved["decisions"]) {
+  switch (filter) {
+    case "pending": return !decisions[play.id];
+    case "listed": return play.goalNumber !== undefined;
+    case "additional": return play.goalNumber === undefined;
+    case "far": return play.endOfCourt === "far";
+    case "new-far": return play.addedInFarGoalReview === true;
+    default: return true;
+  }
+}
+
+export function DecisionQueue({ gameId, date, recordingDuration, plays, initialFilter }: {
   gameId: string;
   date: string;
   recordingDuration: number;
   plays: GoalDecisionPlay[];
+  initialFilter: Filter;
 }) {
   const [saved, setSaved] = useState<Saved>(blank);
-  const [index, setIndex] = useState(0);
-  const [filter, setFilter] = useState<Filter>("all");
+  const [index, setIndex] = useState(() => Math.max(0, plays.findIndex((play) => matchesFilter(play, initialFilter, {}))));
+  const [filter, setFilter] = useState<Filter>(initialFilter);
   const [speed, setSpeed] = useState<"full" | "slow">("full");
   const [missedInput, setMissedInput] = useState("");
   const [missedError, setMissedError] = useState("");
@@ -54,24 +66,20 @@ export function DecisionQueue({ gameId, date, recordingDuration, plays }: {
     try {
       const prior = savedReview(localStorage.getItem(storageKey), plays);
       setSaved(prior);
-      const pending = plays.findIndex(({ id }) => !prior.decisions[id]);
+      const pending = plays.findIndex((play) => !prior.decisions[play.id] && matchesFilter(play, initialFilter, prior.decisions));
       if (pending >= 0) setIndex(pending);
     } catch {
       setStorageError(true);
     }
-  }, [storageKey, plays]);
+  }, [storageKey, plays, initialFilter]);
 
   const active = plays[index];
   const current = saved.decisions[active.id];
   const marked = Object.keys(saved.decisions).length;
-  const visible = plays.map((play, position) => ({ play, position })).filter(({ play }) => {
-    switch (filter) {
-      case "pending": return !saved.decisions[play.id];
-      case "listed": return !!play.goalNumber;
-      case "additional": return !play.goalNumber;
-      default: return true;
-    }
-  });
+  const visible = plays.map((play, position) => ({ play, position }))
+    .filter(({ play }) => matchesFilter(play, filter, saved.decisions));
+  const previous = visible.filter(({ position }) => position < index).at(-1)?.position;
+  const following = visible.find(({ position }) => position > index)?.position;
 
   function save(next: Saved) {
     setSaved(next);
@@ -110,9 +118,17 @@ export function DecisionQueue({ gameId, date, recordingDuration, plays }: {
     }
     decisions[active.id] = value;
     save({ ...saved, decisions });
-    const next = plays.findIndex(({ id }, position) => position > index && !decisions[id]);
+    const next = plays.findIndex((play, position) => position > index
+      && !decisions[play.id] && matchesFilter(play, filter, decisions));
     if (next >= 0) start(next);
     else video.current?.pause();
+  }
+
+  function changeFilter(next: Filter) {
+    setFilter(next);
+    if (matchesFilter(active, next, saved.decisions)) return;
+    const first = plays.findIndex((play) => matchesFilter(play, next, saved.decisions));
+    if (first >= 0) start(first);
   }
 
   function addMissed(event: FormEvent<HTMLFormElement>) {
@@ -193,10 +209,10 @@ export function DecisionQueue({ gameId, date, recordingDuration, plays }: {
               <button type="button" className="secondary goal-small" aria-pressed={speed === "slow"} onClick={() => start(index, "slow")}>½-speed replay</button>
             </div>
             <div className="decision-buttons" role="group" aria-label="Go to another play">
-              <button type="button" className="secondary goal-small" aria-label="Previous play" disabled={index === 0} onClick={() => start(index - 1)}>
+              <button type="button" className="secondary goal-small" aria-label="Previous play" disabled={previous === undefined} onClick={() => previous !== undefined && start(previous)}>
                 <ChevronLeft size={18} aria-hidden />
               </button>
-              <button type="button" className="secondary goal-small" aria-label="Next play" disabled={index === plays.length - 1} onClick={() => start(index + 1)}>
+              <button type="button" className="secondary goal-small" aria-label="Next play" disabled={following === undefined} onClick={() => following !== undefined && start(following)}>
                 <ChevronRight size={18} aria-hidden />
               </button>
             </div>
@@ -212,11 +228,13 @@ export function DecisionQueue({ gameId, date, recordingDuration, plays }: {
           <div className="decision-list-header">
             <h2 id="decision-list-heading">Plays</h2>
             <label className="goal-filter">Show
-              <select value={filter} onChange={(event) => setFilter(event.target.value as Filter)}>
+              <select value={filter} onChange={(event) => changeFilter(event.target.value as Filter)}>
                 <option value="all">All plays</option>
                 <option value="pending">Unreviewed</option>
                 <option value="listed">Listed goals</option>
                 <option value="additional">Additional plays</option>
+                {plays.some((play) => play.endOfCourt === "far") && <option value="far">Far goal</option>}
+                {plays.some((play) => play.addedInFarGoalReview) && <option value="new-far">New far-goal clips</option>}
               </select>
             </label>
           </div>

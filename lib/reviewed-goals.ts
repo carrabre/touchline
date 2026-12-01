@@ -14,6 +14,8 @@ const decisionQueue = z.object({
     id: z.string().regex(/^R\d{2,3}$/),
     sourceTime: time,
     title: z.string().max(160),
+    endOfCourt: z.enum(["far", "near"]).optional(),
+    addedInFarGoalReview: z.literal(true).optional(),
     goalNumber: z.number().int().positive().optional(),
     part: z.number().int().positive(),
     start: z.number().nonnegative(),

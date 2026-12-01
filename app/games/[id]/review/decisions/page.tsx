@@ -11,12 +11,17 @@ import "./decisions.css";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Review every play" };
 
-export default async function DecisionsPage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
+export default async function DecisionsPage({ params, searchParams }: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ end?: string | string[] }>;
+}) {
+  const [{ id }, { end }] = await Promise.all([params, searchParams]);
   const match = await loadReviewedRecord(id);
   const queue = match?.review?.decisions;
   if (!match || !queue) notFound();
 
+  const initialFilter = end === "new-far" && queue.plays.some((play) => play.addedInFarGoalReview) ? "new-far"
+    : end === "far" && queue.plays.some((play) => play.endOfCourt === "far") ? "far" : "all";
   return (
     <StatsShell>
       <div className="pagehead goal-heading">
@@ -28,7 +33,8 @@ export default async function DecisionsPage({ params }: { params: Promise<{ id: 
           <a className="secondary" href={gameHref(id)}><ArrowLeft size={17} aria-hidden />Game stats</a>
         </div>
       </div>
-      <DecisionQueue gameId={id} date={match.date} recordingDuration={queue.recordingDuration} plays={queue.plays} />
+      <DecisionQueue gameId={id} date={match.date} recordingDuration={queue.recordingDuration}
+        plays={queue.plays} initialFilter={initialFilter} />
     </StatsShell>
   );
 }
