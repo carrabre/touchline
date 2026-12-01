@@ -22,7 +22,7 @@ const record = z.object({
     reelTime: z.number().nonnegative(),
     title: z.string().max(160),
     detail: z.string().max(800),
-    scorer: playerId,
+    scorer: playerId.optional(),
     assists: z.array(playerId).max(2),
     attribution: z.enum(["clear", "likely"]),
   })).max(200),
@@ -42,7 +42,7 @@ const record = z.object({
   return keys.every((key) => key.startsWith(`reviewed/${doc.id}/`))
     && players.size === doc.players.length && plays.size === doc.goals.length
     && aliases.every(([alias, target]) => !players.has(alias) && players.has(target)) && doc.goals.every(
-    (goal) => players.has(goal.scorer) && new Set(goal.assists).size === goal.assists.length
+    (goal) => (!goal.scorer || players.has(goal.scorer)) && new Set(goal.assists).size === goal.assists.length
       && goal.assists.every((id) => players.has(id) && id !== goal.scorer),
   );
 });

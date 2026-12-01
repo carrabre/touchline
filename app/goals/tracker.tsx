@@ -14,7 +14,7 @@ type Goal = {
   reelTime: number;
   title: string;
   detail: string;
-  scorer: string;
+  scorer?: string;
   assists: string[];
   attribution: "clear" | "likely";
 };
@@ -63,6 +63,7 @@ export function GoalTracker({ match }: { match: ReviewedMatch }) {
   const name = (id: string) => names[id] || players.get(id)?.name || `Player ${id.slice(1)}`;
   const visible = match.goals.filter((goal) =>
     !filter || goal.scorer === filter || goal.assists.includes(filter));
+  const unassigned = match.goals.filter((goal) => !goal.scorer).length;
   const totalAssists = match.goals.reduce((total, goal) => total + goal.assists.length, 0);
   const rankedPlayers = rankPlayers(match.players.map((player) => ({
     ...player,
@@ -120,8 +121,9 @@ export function GoalTracker({ match }: { match: ReviewedMatch }) {
         <div className="goal-metrics">
           <div><strong>{match.goals.length}</strong><span>Goals</span></div>
           <div><strong>{totalAssists}</strong><span>Credited assists</span></div>
-          <div><strong>{match.goals.filter((goal) => goal.attribution === "likely").length}</strong><span>Provisional scorer credits</span></div>
+          <div><strong>{match.goals.filter((goal) => goal.scorer && goal.attribution === "likely").length}</strong><span>Provisional scorer credits</span></div>
         </div>
+        {unassigned > 0 && <p className="goal-log-help">{unassigned} {unassigned === 1 ? "goal has" : "goals have"} an unassigned scorer.</p>}
       </section>
 
       <section id="highlight-reel" className="goal-section goal-reel" aria-labelledby="reel-heading" tabIndex={-1}>
@@ -221,8 +223,8 @@ export function GoalTracker({ match }: { match: ReviewedMatch }) {
                 <p>{goal.detail}</p>
               </div>
               <div className="goal-credit">
-                <small>Scorer {goal.attribution === "likely" && <span className="goal-provisional">· provisional</span>}</small>
-                {playerLabel(goal.scorer)}
+                <small>Scorer {goal.scorer && goal.attribution === "likely" && <span className="goal-provisional">· provisional</span>}</small>
+                {goal.scorer ? playerLabel(goal.scorer) : <span className="goal-unclear">Unassigned</span>}
               </div>
               <div className="goal-credit">
                 <small>Assists</small>
@@ -233,17 +235,19 @@ export function GoalTracker({ match }: { match: ReviewedMatch }) {
           ))}
         </ol>
       </section>
-      <section className="goal-section" aria-labelledby="goal-reviews-heading">
-        <div className="sectionline"><h2 id="goal-reviews-heading">Goal-line replays</h2></div>
-        <div className="goal-review-list">
-          {match.replays.map((replay) => (
-            <a key={replay.number} className="secondary goal-small" href={replay.video} target="_blank" rel="noreferrer"
-              title={`${replay.sourceTime} · ${replay.title}`}>
-              <Play size={15} />#{replay.number} · {replay.outcome === "goal" ? "Goal" : "Ruled out"}
-            </a>
-          ))}
-        </div>
-      </section>
+      {match.replays.length > 0 && (
+        <section className="goal-section" aria-labelledby="goal-reviews-heading">
+          <div className="sectionline"><h2 id="goal-reviews-heading">Goal-line replays</h2></div>
+          <div className="goal-review-list">
+            {match.replays.map((replay) => (
+              <a key={replay.number} className="secondary goal-small" href={replay.video} target="_blank" rel="noreferrer"
+                title={`${replay.sourceTime} · ${replay.title}`}>
+                <Play size={15} />#{replay.number} · {replay.outcome === "goal" ? "Goal" : "Ruled out"}
+              </a>
+            ))}
+          </div>
+        </section>
+      )}
     </>
   );
 }
