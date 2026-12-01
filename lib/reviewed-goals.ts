@@ -10,10 +10,14 @@ const decisionQueue = z.object({
   recordingDuration: z.number().positive(),
   poster: mediaKey,
   parts: z.array(mediaKey).min(1).max(20),
+  mediaVersion: z.string().regex(/^[a-f0-9]{16}$/).optional(),
+  previousParts: z.array(mediaKey).min(1).max(20).optional(),
   plays: z.array(z.object({
     id: z.string().regex(/^R\d{2,3}$/),
     sourceTime: time,
     title: z.string().max(160),
+    likelihood: z.number().int().min(0).max(100).optional(),
+    excludedFromShots: z.enum(["no-shot", "off-target"]).optional(),
     endOfCourt: z.enum(["far", "near"]).optional(),
     addedInFarGoalReview: z.literal(true).optional(),
     goalNumber: z.number().int().positive().optional(),
@@ -84,7 +88,8 @@ const record = z.object({
   const keys = [doc.reel, doc.playback ?? doc.reel, doc.poster,
     ...doc.players.map((player) => player.photo), ...doc.replays.map((replay) => replay.video)];
   if (doc.review) keys.push(doc.review.reel, doc.review.poster);
-  if (doc.review?.decisions) keys.push(doc.review.decisions.poster, ...doc.review.decisions.parts);
+  if (doc.review?.decisions) keys.push(doc.review.decisions.poster, ...doc.review.decisions.parts,
+    ...(doc.review.decisions.previousParts ?? []));
   return keys.every((key) => key.startsWith(`reviewed/${doc.id}/`))
     && players.size === doc.players.length && plays.size === doc.goals.length
     && aliases.every(([alias, target]) => !players.has(alias) && players.has(target)) && doc.goals.every(
@@ -111,8 +116,15 @@ export async function reviewedMediaKey(id: string, asset: string) {
   if (asset === "review-reel") return doc.review?.reel ?? null;
   if (asset === "review-poster") return doc.review?.poster ?? null;
   if (asset === "decision-poster") return doc.review?.decisions?.poster ?? null;
-  const part = /^decision-part-(\d{1,2})$/.exec(asset);
-  if (part) return doc.review?.decisions?.parts[Number(part[1]) - 1] ?? null;
+  const part = /^decision-part-(\d{1,2})(?:-([a-f0-9]{16}))?$/.exec(asset);
+  if (part) {
+    const queue = doc.review?.decisions;
+    if (!queue) return null;
+    const index = Number(part[1]) - 1;
+    if (part[2] === queue.mediaVersion) return queue.parts[index] ?? null;
+    if (!part[2]) return queue.previousParts?.[index] ?? null;
+    return null;
+  }
   if (asset.startsWith("player-")) {
     return doc.players.find((player) => player.id === asset.slice(7))?.photo ?? null;
   }

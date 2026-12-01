@@ -21,7 +21,8 @@ export default async function DecisionsPage({ params, searchParams }: {
   if (!match || !queue) notFound();
 
   const initialFilter = end === "new-far" && queue.plays.some((play) => play.addedInFarGoalReview) ? "new-far"
-    : end === "far" && queue.plays.some((play) => play.endOfCourt === "far") ? "far" : "all";
+    : end === "far" && queue.plays.some((play) => play.endOfCourt === "far") ? "far"
+    : queue.plays.some((play) => play.excludedFromShots) ? "shots" : "all";
   return (
     <StatsShell>
       <div className="pagehead goal-heading">
@@ -34,7 +35,7 @@ export default async function DecisionsPage({ params, searchParams }: {
         </div>
       </div>
       <DecisionQueue gameId={id} date={match.date} recordingDuration={queue.recordingDuration}
-        plays={queue.plays} initialFilter={initialFilter} />
+        plays={queue.plays} initialFilter={initialFilter} mediaVersion={queue.mediaVersion} />
     </StatsShell>
   );
 }
