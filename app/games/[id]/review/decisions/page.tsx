@@ -13,14 +13,15 @@ export const metadata: Metadata = { title: "Review every play" };
 
 export default async function DecisionsPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ end?: string | string[] }>;
+  searchParams: Promise<{ end?: string | string[]; show?: string | string[] }>;
 }) {
-  const [{ id }, { end }] = await Promise.all([params, searchParams]);
+  const [{ id }, { end, show }] = await Promise.all([params, searchParams]);
   const match = await loadReviewedRecord(id);
   const queue = match?.review?.decisions;
   if (!match || !queue) notFound();
 
-  const initialFilter = end === "new-far" && queue.plays.some((play) => play.addedInFarGoalReview) ? "new-far"
+  const initialFilter = show === "missed" && queue.plays.some((play) => play.addedInFollowupReview) ? "missed"
+    : end === "new-far" && queue.plays.some((play) => play.addedInFarGoalReview) ? "new-far"
     : end === "far" && queue.plays.some((play) => play.endOfCourt === "far") ? "far"
     : queue.plays.some((play) => play.excludedFromShots) ? "shots" : "all";
   return (

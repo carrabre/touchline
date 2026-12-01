@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { ArrowLeft, Download, ListChecks } from "lucide-react";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { StatsShell } from "@/app/components/stats-shell";
 import { gameHref } from "@/lib/game-paths";
 import { loadReviewedRecord } from "@/lib/reviewed-goals";
@@ -16,6 +16,9 @@ export default async function GoalReviewPage({ params }: { params: Promise<{ id:
   const match = await loadReviewedRecord(id);
   if (!match?.review) notFound();
   const { review } = match;
+  if (review.decisions?.plays.some((play) => play.ruledOut)) {
+    redirect(`${gameHref(id)}/review/decisions?show=missed`);
+  }
   const prefix = `/api/playback/${encodeURIComponent(id)}`;
   const download = await signed(review.reel, "GET", "?response-content-disposition=attachment%3B%20filename%3D%22fun%20soccer%20Goal%20Review.mp4%22");
   const candidates = [...review.candidates].sort((a, b) => b.likelihood - a.likelihood || a.sourceTime.localeCompare(b.sourceTime));

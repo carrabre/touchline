@@ -12,7 +12,7 @@ const choices = [
 ] as const;
 type Decision = typeof choices[number]["value"];
 type Saved = { decisions: Record<string, Decision>; missed: string[] };
-type Filter = "all" | "shots" | "likely" | "pending" | "listed" | "additional" | "far" | "new-far";
+type Filter = "all" | "missed" | "shots" | "likely" | "pending" | "listed" | "additional" | "far" | "new-far";
 type Playback = { start: number; end: number; url: string };
 const blank: Saved = { decisions: {}, missed: [] };
 
@@ -20,7 +20,8 @@ function savedReview(raw: string | null, plays: GoalDecisionPlay[]): Saved {
   if (!raw) return blank;
   const data = JSON.parse(raw);
   const decisions: Saved["decisions"] = {};
-  for (const { id } of plays) {
+  for (const { id, ruledOut } of plays) {
+    if (ruledOut) continue;
     const value = data?.decisions?.[id];
     if (choices.some((choice) => choice.value === value)) decisions[id] = value;
   }
@@ -31,7 +32,9 @@ function savedReview(raw: string | null, plays: GoalDecisionPlay[]): Saved {
 }
 
 function matchesFilter(play: GoalDecisionPlay, filter: Filter, decisions: Saved["decisions"]) {
+  if (play.ruledOut) return filter === "all";
   switch (filter) {
+    case "missed": return play.addedInFollowupReview === true;
     case "shots": return !play.excludedFromShots;
     case "likely": return (play.likelihood ?? -1) >= 60;
     case "pending": return !decisions[play.id] && !play.excludedFromShots;
@@ -114,6 +117,7 @@ export function DecisionQueue({ gameId, date, recordingDuration, plays, initialF
   }
 
   function mark(value: Decision) {
+    if (active.ruledOut) return;
     const decisions = { ...saved.decisions };
     if (current === value) {
       delete decisions[active.id];
@@ -183,7 +187,8 @@ export function DecisionQueue({ gameId, date, recordingDuration, plays, initialF
           <div className="decision-active">
             <h2 id="active-play">{active.id} <span>·</span> {active.sourceTime}</h2>
             <div className="decision-labels">
-              {active.likelihood !== undefined && <span className="decision-probability">{active.likelihood}% estimated chance of a goal</span>}
+              {active.ruledOut && <span className="decision-listed">Ruled out</span>}
+              {!active.ruledOut && active.likelihood !== undefined && <span className="decision-probability">{active.likelihood}% estimated chance of a goal</span>}
               {active.goalNumber && <span className="decision-listed">Listed goal #{active.goalNumber}</span>}
               {active.excludedFromShots && <span className="decision-listed">{active.excludedFromShots === "off-target" ? "Off target" : "No shot visible"}</span>}
             </div>
@@ -226,18 +231,19 @@ export function DecisionQueue({ gameId, date, recordingDuration, plays, initialF
               </button>
             </div>
           </div>
-          <div className="decision-buttons decision-vote" role="group" aria-label="Your call">
+          {!active.ruledOut && <div className="decision-buttons decision-vote" role="group" aria-label="Your call">
             {choices.map((choice) => (
               <button key={choice.value} type="button" className="secondary" data-decision={choice.value}
                 aria-pressed={current === choice.value} onClick={() => mark(choice.value)}>{choice.label}</button>
             ))}
-          </div>
+          </div>}
         </section>
         <section className="decision-list" aria-labelledby="decision-list-heading">
           <div className="decision-list-header">
             <h2 id="decision-list-heading">Plays</h2>
             <label className="goal-filter">Show
               <select value={filter} onChange={(event) => changeFilter(event.target.value as Filter)}>
+                {plays.some((play) => play.addedInFollowupReview) && <option value="missed">New missed-goal candidates</option>}
                 {plays.some((play) => play.excludedFromShots) && <option value="shots">Shots and close calls</option>}
                 {plays.some((play) => play.likelihood !== undefined) && <option value="likely">60% or higher</option>}
                 <option value="all">All plays</option>
@@ -256,8 +262,8 @@ export function DecisionQueue({ gameId, date, recordingDuration, plays, initialF
                   aria-label={`Watch ${play.id} at ${play.sourceTime}${play.likelihood === undefined ? "" : `, ${play.likelihood}% estimated chance of a goal`}`} onClick={() => start(position)}>
                   <span><strong>{play.id}</strong><span>{play.sourceTime}</span></span>
                   <span className="decision-row-status">
-                    {play.likelihood !== undefined && <strong className="decision-probability" aria-label={`${play.likelihood}% estimated chance of a goal`}>{play.likelihood}%</strong>}
-                    <small>{choices.find(({ value }) => value === saved.decisions[play.id])?.label ?? (play.goalNumber ? `Goal #${play.goalNumber}` : play.excludedFromShots === "off-target" ? "Off target" : play.excludedFromShots === "no-shot" ? "No shot visible" : "Review")}</small>
+                    {!play.ruledOut && play.likelihood !== undefined && <strong className="decision-probability" aria-label={`${play.likelihood}% estimated chance of a goal`}>{play.likelihood}%</strong>}
+                    <small>{play.ruledOut ? "Ruled out" : choices.find(({ value }) => value === saved.decisions[play.id])?.label ?? (play.goalNumber ? `Goal #${play.goalNumber}` : play.excludedFromShots === "off-target" ? "Off target" : play.excludedFromShots === "no-shot" ? "No shot visible" : "Review")}</small>
                   </span>
                 </button>
               </li>

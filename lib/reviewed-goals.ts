@@ -20,6 +20,8 @@ const decisionQueue = z.object({
     excludedFromShots: z.enum(["no-shot", "off-target"]).optional(),
     endOfCourt: z.enum(["far", "near"]).optional(),
     addedInFarGoalReview: z.literal(true).optional(),
+    addedInFollowupReview: z.literal(true).optional(),
+    ruledOut: z.literal(true).optional(),
     goalNumber: z.number().int().positive().optional(),
     part: z.number().int().positive(),
     start: z.number().nonnegative(),
