@@ -20,7 +20,8 @@ export default async function DecisionsPage({ params, searchParams }: {
   const queue = match?.review?.decisions;
   if (!match || !queue) notFound();
 
-  const initialFilter = show === "missed" && queue.plays.some((play) => play.addedInFollowupReview) ? "missed"
+  const initialFilter = show === "possible" ? "possible"
+    : show === "missed" && queue.plays.some((play) => play.addedInFollowupReview) ? "missed"
     : end === "new-far" && queue.plays.some((play) => play.addedInFarGoalReview) ? "new-far"
     : end === "far" && queue.plays.some((play) => play.endOfCourt === "far") ? "far"
     : queue.plays.some((play) => play.excludedFromShots) ? "shots" : "all";

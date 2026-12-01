@@ -12,7 +12,7 @@ const choices = [
 ] as const;
 type Decision = typeof choices[number]["value"];
 type Saved = { decisions: Record<string, Decision>; missed: string[] };
-type Filter = "all" | "missed" | "shots" | "likely" | "pending" | "listed" | "additional" | "far" | "new-far";
+type Filter = "all" | "possible" | "missed" | "shots" | "likely" | "pending" | "listed" | "additional" | "far" | "new-far";
 type Playback = { start: number; end: number; url: string };
 const blank: Saved = { decisions: {}, missed: [] };
 
@@ -34,6 +34,9 @@ function savedReview(raw: string | null, plays: GoalDecisionPlay[]): Saved {
 function matchesFilter(play: GoalDecisionPlay, filter: Filter, decisions: Saved["decisions"]) {
   if (play.ruledOut) return filter === "all";
   switch (filter) {
+    case "possible":
+      return play.goalNumber === undefined && !play.excludedFromShots
+        && (play.likelihood ?? -1) >= 50 && decisions[play.id] !== "no";
     case "missed": return play.addedInFollowupReview === true;
     case "shots": return !play.excludedFromShots;
     case "likely": return (play.likelihood ?? -1) >= 60;
@@ -243,6 +246,8 @@ export function DecisionQueue({ gameId, date, recordingDuration, plays, initialF
             <h2 id="decision-list-heading">Plays</h2>
             <label className="goal-filter">Show
               <select value={filter} onChange={(event) => changeFilter(event.target.value as Filter)}>
+                {plays.some((play) => matchesFilter(play, "possible", {}))
+                  && <option value="possible">Possible goals · 50%+</option>}
                 {plays.some((play) => play.addedInFollowupReview) && <option value="missed">New missed-goal candidates</option>}
                 {plays.some((play) => play.excludedFromShots) && <option value="shots">Shots and close calls</option>}
                 {plays.some((play) => play.likelihood !== undefined) && <option value="likely">60% or higher</option>}
