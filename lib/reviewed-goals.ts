@@ -6,10 +6,31 @@ import { isReviewedGameId } from "@/lib/game-paths";
 const mediaKey = z.string().max(300);
 const playerId = z.string().regex(/^P\d{2,5}$/);
 const time = z.string().regex(/^\d{2}:\d{2}\.\d$/);
+const decisionQueue = z.object({
+  recordingDuration: z.number().positive(),
+  poster: mediaKey,
+  parts: z.array(mediaKey).min(1).max(20),
+  plays: z.array(z.object({
+    id: z.string().regex(/^R\d{2,3}$/),
+    sourceTime: time,
+    title: z.string().max(160),
+    goalNumber: z.number().int().positive().optional(),
+    part: z.number().int().positive(),
+    start: z.number().nonnegative(),
+    slow: z.number().positive(),
+    end: z.number().positive(),
+  })).min(1).max(250),
+}).refine(({ plays, parts }) => {
+  const ids = new Set(plays.map(({ id }) => id));
+  return ids.size === plays.length && plays.every((play) =>
+    play.part <= parts.length && play.start < play.slow && play.slow < play.end);
+});
+
 const goalReview = z.object({
   reel: mediaKey,
   poster: mediaKey,
   bonusTime: z.number().nonnegative(),
+  decisions: decisionQueue.optional(),
   candidates: z.array(z.object({
     id: z.string().regex(/^R\d{2,3}$/),
     sourceTime: time,
@@ -61,6 +82,7 @@ const record = z.object({
   const keys = [doc.reel, doc.playback ?? doc.reel, doc.poster,
     ...doc.players.map((player) => player.photo), ...doc.replays.map((replay) => replay.video)];
   if (doc.review) keys.push(doc.review.reel, doc.review.poster);
+  if (doc.review?.decisions) keys.push(doc.review.decisions.poster, ...doc.review.decisions.parts);
   return keys.every((key) => key.startsWith(`reviewed/${doc.id}/`))
     && players.size === doc.players.length && plays.size === doc.goals.length
     && aliases.every(([alias, target]) => !players.has(alias) && players.has(target)) && doc.goals.every(
@@ -86,6 +108,9 @@ export async function reviewedMediaKey(id: string, asset: string) {
   if (asset === "poster") return doc.poster;
   if (asset === "review-reel") return doc.review?.reel ?? null;
   if (asset === "review-poster") return doc.review?.poster ?? null;
+  if (asset === "decision-poster") return doc.review?.decisions?.poster ?? null;
+  const part = /^decision-part-(\d{1,2})$/.exec(asset);
+  if (part) return doc.review?.decisions?.parts[Number(part[1]) - 1] ?? null;
   if (asset.startsWith("player-")) {
     return doc.players.find((player) => player.id === asset.slice(7))?.photo ?? null;
   }
@@ -110,3 +135,5 @@ export async function loadReviewedMatch(doc: z.infer<typeof record>) {
 }
 
 export type GoalReviewCandidate = z.infer<typeof goalReview>["candidates"][number];
+
+export type GoalDecisionPlay = z.infer<typeof decisionQueue>["plays"][number];

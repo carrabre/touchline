@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { ArrowLeft, Download } from "lucide-react";
+import { ArrowLeft, Download, ListChecks } from "lucide-react";
 import { notFound } from "next/navigation";
 import { StatsShell } from "@/app/components/stats-shell";
 import { gameHref } from "@/lib/game-paths";
@@ -30,6 +30,7 @@ export default async function GoalReviewPage({ params }: { params: Promise<{ id:
         </div>
         <div className="match-actions">
           <a className="secondary" href={gameHref(id)}><ArrowLeft size={17} />Game stats</a>
+          {review.decisions && <a className="primary" href={`${gameHref(id)}/review/decisions`}><ListChecks size={17} />Review every play</a>}
           <a className="secondary" href={download} download><Download size={17} />Download reel</a>
         </div>
       </div>
