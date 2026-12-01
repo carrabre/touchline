@@ -9,7 +9,7 @@ import { ReviewReel } from "./review-reel";
 import "@/app/goals/tracker.css";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Goal review · Touchline" };
+export const metadata: Metadata = { title: "Goal review" };
 
 export default async function GoalReviewPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -17,7 +17,7 @@ export default async function GoalReviewPage({ params }: { params: Promise<{ id:
   if (!match?.review) notFound();
   const { review } = match;
   const prefix = `/api/playback/${encodeURIComponent(id)}`;
-  const download = await signed(review.reel, "GET", "?response-content-disposition=attachment%3B%20filename%3D%22Touchline%20Goal%20Review.mp4%22");
+  const download = await signed(review.reel, "GET", "?response-content-disposition=attachment%3B%20filename%3D%22fun%20soccer%20Goal%20Review.mp4%22");
   const candidates = [...review.candidates].sort((a, b) => b.likelihood - a.likelihood || a.sourceTime.localeCompare(b.sourceTime));
   const included = candidates.filter((candidate) => candidate.reelTime !== undefined).length;
 

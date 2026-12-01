@@ -134,7 +134,7 @@ export function GoalTracker({ match }: { match: ReviewedMatch }) {
             <h2 id="reel-heading">Highlight reel</h2>
             {activeGoal !== null && <span role="status">Play #{activeGoal}</span>}
           </div>
-          <a className="secondary goal-small" href={match.download} download="Touchline - Indoor Soccer Highlights.mp4">
+          <a className="secondary goal-small" href={match.download} download="fun soccer Highlights.mp4">
             <Download size={17} />Download reel
           </a>
         </div>

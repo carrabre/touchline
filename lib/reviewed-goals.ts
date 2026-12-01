@@ -125,7 +125,7 @@ export function reviewedStatsGame(doc: z.infer<typeof record>) {
 
 export async function loadReviewedMatch(doc: z.infer<typeof record>) {
   const prefix = `/api/playback/${encodeURIComponent(doc.id)}`;
-  const download = await signed(doc.reel, "GET", "?response-content-disposition=attachment%3B%20filename%3D%22Touchline%20Highlights.mp4%22");
+  const download = await signed(doc.reel, "GET", "?response-content-disposition=attachment%3B%20filename%3D%22fun%20soccer%20Highlights.mp4%22");
   return {
     ...reviewedStatsGame(doc), download,
     hasReview: !!doc.review,

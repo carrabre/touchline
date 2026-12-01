@@ -6,6 +6,7 @@ import { GoalTracker } from "@/app/goals/tracker";
 import { loadReviewedMatch, loadReviewedRecord } from "@/lib/reviewed-goals";
 import "@/app/goals/tracker.css";
 import { MatchStudio } from "@/app/components/match-studio";
+import { siteName } from "@/lib/brand";
 import { get } from "@/lib/aws";
 import { isGameId, isReviewedGameId } from "@/lib/game-paths";
 import { isPublicMatch, publicMatch } from "@/lib/match-access";
@@ -26,8 +27,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const { id } = await params;
   const match = isReviewedGameId(id) ? await loadReviewed(id) : await loadGame(id);
   return {
-    title: match ? `${match.title} · Touchline` : "Game · Touchline",
-    ...(match ? { description: "Watch the game and its highlights on Touchline." } : {}),
+    title: match?.title ?? "Game",
+    ...(match ? { description: `Watch the game and its highlights on ${siteName}.` } : {}),
   };
 }
 

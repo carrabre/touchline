@@ -9,7 +9,7 @@ import "@/app/goals/tracker.css";
 import "./decisions.css";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Review every play · Touchline" };
+export const metadata: Metadata = { title: "Review every play" };
 
 export default async function DecisionsPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;

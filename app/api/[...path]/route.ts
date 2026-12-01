@@ -43,8 +43,8 @@ async function handleOwned(req:Request,owner:string){
   const publicRead=req.method==='GET' && (!action || action==='credits');
   const m=publicRead?await get(path[1]):await owned(path[1],owner);
   if(!m || !isPublicMatch(m))throw new Error('Match not found.');
-  if(action==='credits' && req.method==='GET'){if(!m.renderMusic?.credits)return json({error:'Music credits are available after rendering.'},404);return new Response(m.renderMusic.credits,{headers:{'content-type':'text/plain; charset=utf-8','content-disposition':'attachment; filename="touchline-music-credits.txt"','cache-control':'no-store'}});}
-  if(!action && req.method==='GET')return json({match:publicMatch(m,owner),sourceUrl:m.status!=='uploading'?await signed(m.key):null,reelUrl:m.reelKey?await signed(m.reelKey,'GET','?response-content-disposition=attachment%3B%20filename%3D%22touchline-reel.mp4%22'):null});
+  if(action==='credits' && req.method==='GET'){if(!m.renderMusic?.credits)return json({error:'Music credits are available after rendering.'},404);return new Response(m.renderMusic.credits,{headers:{'content-type':'text/plain; charset=utf-8','content-disposition':'attachment; filename="fun soccer music credits.txt"','cache-control':'no-store'}});}
+  if(!action && req.method==='GET')return json({match:publicMatch(m,owner),sourceUrl:m.status!=='uploading'?await signed(m.key):null,reelUrl:m.reelKey?await signed(m.reelKey,'GET','?response-content-disposition=attachment%3B%20filename%3D%22fun%20soccer%20reel.mp4%22'):null});
   if(action==='parts' && req.method==='GET')return json({parts:m.recording?Array.from({length:m.parts||0},(_,i)=>({number:i+1})):await parts(m)});
   if(action==='background-plan' && req.method==='POST'){
    if(m.status!=='uploading'||!m.backgroundUpload||m.recording)return json({error:'This is not an active background file upload.'},409);

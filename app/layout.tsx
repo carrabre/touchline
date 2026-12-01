@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
+import { siteName, studioTitle } from "@/lib/brand";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Touchline · Your match studio",
+  title: { default: studioTitle, template: `%s · ${siteName}` },
+  applicationName: siteName,
+  openGraph: { siteName },
   description: "Soccer highlights from the whole match.",
   other: {
     "codex-preview": "development",

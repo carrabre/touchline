@@ -7,7 +7,7 @@ import { listStatsGames } from "@/lib/shared-games";
 import { PlayerStandings } from "@/app/components/player-standings";
 import "@/app/goals/tracker.css";
 
-export const metadata: Metadata = { title: "Leaderboard · Touchline" };
+export const metadata: Metadata = { title: "Leaderboard" };
 export const dynamic = "force-dynamic";
 
 export default async function LeaderboardPage() {

@@ -1,5 +1,6 @@
 "use client";
 
+import { siteName } from "@/lib/brand";
 import { ChevronLeft, ChevronRight, Clipboard, Play } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { GoalDecisionPlay } from "@/lib/reviewed-goals";
@@ -128,7 +129,7 @@ export function DecisionQueue({ gameId, date, recordingDuration, plays }: {
   }
 
   const summary = [
-    `Touchline goal decisions · ${date}`,
+    `${siteName} goal decisions · ${date}`,
     ...choices.map((choice) => {
       const ids = plays.filter(({ id }) => saved.decisions[id] === choice.value).map(({ id }) => id);
       return `${choice.label}: ${ids.join(", ") || "—"}`;
