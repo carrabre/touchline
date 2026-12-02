@@ -36,7 +36,7 @@ function matchesFilter(play: GoalDecisionPlay, filter: Filter, decisions: Saved[
   switch (filter) {
     case "possible":
       return play.goalNumber === undefined && !play.excludedFromShots
-        && (play.likelihood ?? -1) >= 50 && decisions[play.id] !== "no";
+        && (play.likelihood ?? -1) >= 50;
     case "missed": return play.addedInFollowupReview === true;
     case "shots": return !play.excludedFromShots;
     case "likely": return (play.likelihood ?? -1) >= 60;
@@ -87,6 +87,7 @@ export function DecisionQueue({ gameId, date, recordingDuration, plays, initialF
   const marked = Object.keys(saved.decisions).length;
   const visible = plays.map((play, position) => ({ play, position }))
     .filter(({ play }) => matchesFilter(play, filter, saved.decisions));
+  const dismissed = filter === "possible" ? visible.filter(({ play }) => saved.decisions[play.id] === "no") : [];
   const previous = visible.filter(({ position }) => position < index).at(-1)?.position;
   const following = visible.find(({ position }) => position > index)?.position;
 
@@ -98,6 +99,12 @@ export function DecisionQueue({ gameId, date, recordingDuration, plays, initialF
     } catch {
       setStorageError(true);
     }
+  }
+
+  function reopenDismissed() {
+    const decisions = { ...saved.decisions };
+    for (const { play } of dismissed) delete decisions[play.id];
+    save({ ...saved, decisions });
   }
 
   function start(playIndex: number, view: "full" | "slow" = "full") {
@@ -178,9 +185,14 @@ export function DecisionQueue({ gameId, date, recordingDuration, plays, initialF
     <>
       <div className="decision-toolbar">
         <p role="status"><strong>{marked}</strong> of {plays.length} plays marked</p>
-        <button type="button" className="secondary goal-small" disabled={!marked && !saved.missed.length} onClick={copy}>
-          <Clipboard size={16} aria-hidden />Copy decisions
-        </button>
+        <div className="decision-buttons">
+          {dismissed.length > 0 && <button type="button" className="secondary goal-small" onClick={reopenDismissed}>
+            Reopen {dismissed.length} {dismissed.length === 1 ? "play" : "plays"} marked No goal
+          </button>}
+          <button type="button" className="secondary goal-small" disabled={!marked && !saved.missed.length} onClick={copy}>
+            <Clipboard size={16} aria-hidden />Copy decisions
+          </button>
+        </div>
       </div>
       {copyStatus && <p className="goal-log-help" role="status">{copyStatus}</p>}
       {showCopy && <textarea className="decision-summary" aria-label="Your decisions" value={summary} readOnly onFocus={(event) => event.currentTarget.select()} />}
